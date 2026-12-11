@@ -7,6 +7,23 @@
   .grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .mb-mobile-tabs {
+    display: flex;
+  }
+
+  .mb-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .mb-workspace[data-active-mobile-tab="tools"] .mb-center,
+  .mb-workspace[data-active-mobile-tab="tools"] .mb-right,
+  .mb-workspace[data-active-mobile-tab="canvas"] .mb-left,
+  .mb-workspace[data-active-mobile-tab="canvas"] .mb-right,
+  .mb-workspace[data-active-mobile-tab="analysis"] .mb-left,
+  .mb-workspace[data-active-mobile-tab="analysis"] .mb-center {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -39,6 +56,12 @@
   #wrap {
     height: min(52vh, 380px);
     min-height: 270px;
+  }
+
+  .mb-2d-stage,
+  .mb-3d-stage {
+    height: min(56vh, 390px);
+    min-height: 290px;
   }
 
   .lab-toolbar select,

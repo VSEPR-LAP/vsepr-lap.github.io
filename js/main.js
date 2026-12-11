@@ -1,6 +1,7 @@
 import { initTheoryAndHome } from "./ui/theorySection.js";
 import { initGeometrySection } from "./ui/geometrySection.js";
 import { initLabSection } from "./ui/labSection.js";
+import { initMoleculeBuilderSection } from "./ui/moleculeBuilderSection.js";
 import { initReferenceAndGlossary } from "./ui/referenceSection.js";
 import { initQuizSection } from "./ui/quizSection.js";
 
@@ -9,6 +10,7 @@ const VALID_SECTIONS = new Set([
   "theory",
   "geometry",
   "lab",
+  "builder",
   "reference",
   "practice",
   "glossary"
@@ -53,6 +55,7 @@ function bootstrap() {
   initThemeToggle();
 
   const labApi = initLabSection();
+  const builderApi = initMoleculeBuilderSection();
   let theoryApi = null;
 
   function navigate(sectionId, options = {}) {
@@ -78,6 +81,7 @@ function bootstrap() {
     });
 
     labApi.setActive(target === "lab");
+    builderApi.setActive(target === "builder");
 
     if (!options.skipHash) {
       const desiredHash = `#${target}`;

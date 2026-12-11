@@ -79,7 +79,7 @@ const userDataDir = mkdtempSync(join(tmpdir(), "vsepr-qa-"));
 const { server, baseUrl } = await startStaticServer({
   serveDir: "dist",
   port: 0,
-  mountPrefix: "/VSEPR-LAP"
+  mountPrefix: ""
 });
 
 const debugPort = 9333 + Math.floor(Math.random() * 400);
@@ -139,7 +139,7 @@ try {
     }
   });
 
-  // 1. Load under GitHub Pages subpath /VSEPR-LAP/
+  // 1. Load from domain root / (https://vsepr-lap.github.io/)
   await client.send("Page.navigate", { url: baseUrl });
   for (let attempt = 0; attempt < 20; attempt++) {
     await delay(250);

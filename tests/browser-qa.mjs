@@ -245,7 +245,7 @@ try {
   assert.ok(labCheck.autoAfterSpace.includes("off"));
   assert.equal(labCheck.multDisplay, "");
 
-  // 4. Electron vs Molecular + AXE Calculator
+  // 4. Electron vs Molecular + AXE Calculator + Adaptive Shape Cards
   const geomCheck = await client.eval(`(() => {
     document.querySelector('.nav-btn[data-t="geometry"]').click();
     const cn = document.getElementById("cn");
@@ -254,12 +254,24 @@ try {
     ce.value = "2";
     document.getElementById("cgo").click();
     const calcText = document.getElementById("cout").textContent;
+    const calcHasPreview = Boolean(document.querySelector("#cout .calc-preview-svg svg"));
+    document.querySelector('#shapeDomainFilter [data-dom="3"]').click();
+    const threeDomCountAttr = document.getElementById("shapeCards").dataset.count;
+    const twoCards = document.querySelectorAll("#shapeCards .card").length;
+    const shapeRects = Array.from(document.querySelectorAll("#shapeCards .card")).map((c) => c.getBoundingClientRect());
+    const twoCardsBalanced = shapeRects.length === 2 && shapeRects[0].width >= 380 && shapeRects[0].left > 120;
     document.querySelector('#shapeDomainFilter [data-dom="5"]').click();
     const fiveCards = document.querySelectorAll("#shapeCards .card").length;
-    return { calcText, fiveCards };
+    const shapeSvgs = document.querySelectorAll("#shapeCards .shape-svg-box svg").length;
+    return { calcText, calcHasPreview, threeDomCountAttr, twoCards, twoCardsBalanced, fiveCards, shapeSvgs };
   })()`);
   assert.ok(geomCheck.calcText.includes("Square Planar"));
+  assert.equal(geomCheck.calcHasPreview, true, "AXE calculator should display molecular SVG preview");
+  assert.equal(geomCheck.threeDomCountAttr, "2");
+  assert.equal(geomCheck.twoCards, 2);
+  assert.equal(geomCheck.twoCardsBalanced, true, "2 filtered Molecular Shapes cards should be balanced and centered");
   assert.equal(geomCheck.fiveCards, 4);
+  assert.equal(geomCheck.shapeSvgs, 4, "Filtered Molecular Shape cards should render SVG previews");
 
   // 5. Reference section + Comparison Table
   const refCheck = await client.eval(`(() => {
@@ -299,19 +311,23 @@ try {
   assert.equal(quizCheck.hasTable, true);
   assert.ok(quizCheck.visualCount >= 1, "At least one visual identification question rendered with SVG");
 
-  // 7. Glossary, Theme toggle, and direct hash routing (#reference)
+  // 7. Glossary, Dark Lab Only verification, Desktop Layout Width, Sliding Indicator, and hash routing (#reference)
   const glossaryTheme = await client.eval(`(() => {
     document.querySelector('.nav-btn[data-t="glossary"]').click();
     const terms = document.querySelectorAll("#glossaryGrid .card").length;
-    document.getElementById("themeToggle").click();
-    const light = document.documentElement.getAttribute("data-theme");
-    document.getElementById("themeToggle").click();
-    const dark = document.documentElement.getAttribute("data-theme");
-    return { terms, light, dark };
+    const toggleBtn = document.getElementById("themeToggle");
+    const themeAttr = document.documentElement.getAttribute("data-theme");
+    const bodyBg = getComputedStyle(document.body).backgroundColor;
+    const mainWidth = document.querySelector("main").getBoundingClientRect().width;
+    const indicatorReady = document.getElementById("navIndicator")?.classList.contains("is-ready");
+    return { terms, toggleRemoved: toggleBtn === null, themeAttr, bodyBg, mainWidth, indicatorReady };
   })()`);
   assert.equal(glossaryTheme.terms, 10);
-  assert.equal(glossaryTheme.light, "light");
-  assert.equal(glossaryTheme.dark, null);
+  assert.equal(glossaryTheme.toggleRemoved, true, "Light Lab theme toggle must be completely removed");
+  assert.equal(glossaryTheme.themeAttr, null, "Light Lab data-theme attribute must not be set");
+  assert.equal(glossaryTheme.bodyBg, "rgb(17, 26, 20)", "Body background must use Dark Lab #111A14");
+  assert.ok(glossaryTheme.mainWidth >= 1260 && glossaryTheme.mainWidth <= 1452, `Main width on 1440px should expand up to 1450px, got ${glossaryTheme.mainWidth}`);
+  assert.equal(glossaryTheme.indicatorReady, true, "Sliding active navigation indicator should be active on desktop");
 
   await client.send("Page.navigate", { url: `${baseUrl}#reference` });
   await delay(500);
@@ -319,7 +335,7 @@ try {
   assert.equal(hashCheck, "reference");
 
   // 7B. Molecule Builder E2E checks
-  const builderCheck = await client.eval(`(() => {
+  const builderCheck = await client.eval(`(async () => {
     document.querySelector('.nav-btn[data-t="builder"]').click();
     const active = document.querySelector(".lab-section.on")?.id;
     // Load H2O starter
@@ -339,7 +355,15 @@ try {
     const afterClearAtoms = document.querySelectorAll("#mbLayerAtoms .mb-atom-g").length;
     document.getElementById("mbUndoBtn").click();
     const afterUndoAtoms = document.querySelectorAll("#mbLayerAtoms .mb-atom-g").length;
-    return { active, summaryH2O, vseprH2O, badge3d, afterClearAtoms, afterUndoAtoms };
+    // Test animated Periodic Table modal open & Escape close
+    document.getElementById("mbOpenPeriodicBtn").click();
+    await new Promise((r) => setTimeout(r, 80));
+    const modalOpened = !document.getElementById("mbPeriodicModal").hidden;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 280));
+    const modalClosed = document.getElementById("mbPeriodicModal").hidden;
+
+    return { active, summaryH2O, vseprH2O, badge3d, afterClearAtoms, afterUndoAtoms, modalOpened, modalClosed };
   })()`);
   assert.equal(builderCheck.active, "builder");
   assert.ok(builderCheck.summaryH2O.includes("H₂O"), "Formula should show H₂O");
@@ -347,6 +371,8 @@ try {
   assert.ok(builderCheck.badge3d.includes("VSEPR 3D Model"), "3D badge should identify VSEPR 3D Model");
   assert.equal(builderCheck.afterClearAtoms, 0);
   assert.equal(builderCheck.afterUndoAtoms, 3);
+  assert.equal(builderCheck.modalOpened, true, "Periodic modal should open cleanly");
+  assert.equal(builderCheck.modalClosed, true, "Periodic modal should close on Escape");
 
   // 7b. Strict Atomic Library E2E interaction & state verification
   const alCheck = await client.eval(`(async () => {
@@ -498,7 +524,49 @@ try {
         );
       }
     }
+
+    if (vp.name === "mobile") {
+      const mobileMenuCheck = await client.eval(`(() => {
+        const toggle = document.getElementById("navMenuToggle");
+        const navTabs = document.getElementById("navTabs");
+        toggle.click();
+        const opened = navTabs.classList.contains("is-open");
+        document.querySelector('.nav-btn[data-t="home"]').click();
+        const closedAfterNav = !navTabs.classList.contains("is-open");
+        return { opened, closedAfterNav };
+      })()`);
+      assert.equal(mobileMenuCheck.opened, true, "Mobile menu toggle should open navigation drawer");
+      assert.equal(mobileMenuCheck.closedAfterNav, true, "Mobile navigation drawer should close after selecting a section");
+    }
   }
+
+  // 9. Scroll chrome & prefers-reduced-motion verification
+  await client.send("Emulation.setDeviceMetricsOverride", {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false
+  });
+  await client.eval(`window.scrollTo(0, 320)`);
+  await delay(120);
+  const scrollCheck = await client.eval(`(() => ({
+    headerScrolled: document.getElementById("siteHeader").classList.contains("is-scrolled"),
+    progressVisible: document.getElementById("scrollProgress").classList.contains("is-visible")
+  }))()`);
+  assert.equal(scrollCheck.headerScrolled, true, "Sticky header should compact on scroll");
+  assert.equal(scrollCheck.progressVisible, true, "Scroll progress indicator should become visible on scroll");
+
+  await client.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }]
+  });
+  await delay(80);
+  const reducedMotionCheck = await client.eval(`(() => {
+    const heroAnim = getComputedStyle(document.querySelector(".hero-panel"), "::before").animationName;
+    const matchesQuery = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return { heroAnim, matchesQuery };
+  })()`);
+  assert.equal(reducedMotionCheck.matchesQuery, true);
+  assert.equal(reducedMotionCheck.heroAnim, "none", "Hero ambient animation must stop when prefers-reduced-motion is reduce");
 
   assert.deepEqual(failedRequests, [], `Unexpected HTTP >= 400 responses: ${failedRequests.join(", ")}`);
   assert.deepEqual(consoleErrors, [], `Unexpected browser console errors: ${consoleErrors.join(" | ")}`);

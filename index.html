@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/responsive.css">
   <link rel="stylesheet" href="./css/molecule-builder.css">
+  <link rel="stylesheet" href="./css/atomic-library.css">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -27,6 +28,7 @@
         <button type="button" class="nav-btn" data-t="geometry">Electron vs. Molecular</button>
         <button type="button" class="nav-btn" data-t="lab">3D Lab</button>
         <button type="button" class="nav-btn" data-t="builder">Molecule Builder</button>
+        <button type="button" class="nav-btn" data-t="atomic-library">Atomic Library</button>
         <button type="button" class="nav-btn" data-t="reference">Reference</button>
         <button type="button" class="nav-btn" data-t="practice">Practice Quiz</button>
         <button type="button" class="nav-btn" data-t="glossary">Glossary</button>
@@ -44,15 +46,16 @@
     <section id="home" class="lab-section on" aria-labelledby="home-heading">
       <div class="hero-panel">
         <div>
-          <span class="eyebrow">Interactive Chemistry Laboratory</span>
+          <span class="eyebrow">Interactive Chemistry Laboratory · VSEPR-LAP</span>
           <h1 id="home-heading">See how lone pairs <span class="hero-accent">reshape molecules</span></h1>
           <p class="lead">
-            Electron domains arrange in three dimensions to minimize electrostatic repulsion. Although lone pairs are invisible in a molecule's final atomic shape, they occupy space, compress bond angles, and determine physical properties from polarity to reactivity.
+            Explore VSEPR 3D geometries, resonance structures, 118 periodic elements, and 210+ verified compounds in an interactive static chemistry laboratory.
           </p>
           <div class="hero-actions">
-            <button type="button" class="btn-primary" data-go="lab">Launch 3D VSEPR Lab</button>
-            <button type="button" data-go="theory">Learn VSEPR Theory</button>
-            <button type="button" data-go="practice">Take Practice Quiz</button>
+            <button type="button" class="btn-primary" data-go="atomic-library">Explore Atomic Library</button>
+            <button type="button" data-go="builder">Open Molecule Builder</button>
+            <button type="button" data-go="lab">Launch 3D VSEPR Lab</button>
+            <button type="button" data-go="practice">Practice Quiz</button>
           </div>
         </div>
         <div class="hero-diagram-box" id="homeHeroDiagram"></div>
@@ -283,6 +286,9 @@
 
     <!-- ===== 4B. MOLECULE BUILDER WORKSPACE ===== -->
     <section id="builder" class="lab-section" aria-labelledby="builder-heading"></section>
+
+    <!-- ===== 4B. ATOMIC LIBRARY ===== -->
+    <section id="atomic-library" class="lab-section" aria-labelledby="al-heading"></section>
 
     <!-- ===== 5. MOLECULAR GEOMETRY REFERENCE & COMPARISON TABLE ===== -->
     <section id="reference" class="lab-section" aria-labelledby="reference-heading">

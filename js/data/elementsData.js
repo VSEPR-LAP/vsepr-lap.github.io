@@ -199,3 +199,45 @@ export function searchElements(query = "", category = "all") {
     );
   });
 }
+
+export function getElementBlock(el) {
+  if (!el) return "—";
+  if (el.category === "lanthanide" || el.category === "actinide") return "f";
+  if (el.group === 1 || el.group === 2 || el.z === 2) return "s";
+  if (el.group >= 13 && el.group <= 18) return "p";
+  if (el.group >= 3 && el.group <= 12) return "d";
+  return "—";
+}
+
+const AUFBAU_ORDER = [
+  ["1s", 2], ["2s", 2], ["2p", 6], ["3s", 2], ["3p", 6],
+  ["4s", 2], ["3d", 10], ["4p", 6], ["5s", 2], ["4d", 10], ["5p", 6],
+  ["6s", 2], ["4f", 14], ["5d", 10], ["6p", 6], ["7s", 2], ["5f", 14], ["6d", 10], ["7p", 6]
+];
+
+const CONFIG_EXCEPTIONS = {
+  24: "[Ar] 3d⁵ 4s¹", 29: "[Ar] 3d¹⁰ 4s¹",
+  41: "[Kr] 4d⁴ 5s¹", 42: "[Kr] 4d⁵ 5s¹", 44: "[Kr] 4d⁷ 5s¹", 45: "[Kr] 4d⁸ 5s¹", 46: "[Kr] 4d¹⁰", 47: "[Kr] 4d¹⁰ 5s¹",
+  57: "[Xe] 5d¹ 6s²", 58: "[Xe] 4f¹ 5d¹ 6s²", 64: "[Xe] 4f⁷ 5d¹ 6s²",
+  78: "[Xe] 4f¹⁴ 5d⁹ 6s¹", 79: "[Xe] 4f¹⁴ 5d¹⁰ 6s¹",
+  89: "[Rn] 6d¹ 7s²", 90: "[Rn] 6d² 7s²", 91: "[Rn] 5f² 6d¹ 7s²", 92: "[Rn] 5f³ 6d¹ 7s²", 93: "[Rn] 5f⁴ 6d¹ 7s²", 96: "[Rn] 5f⁷ 6d¹ 7s²", 103: "[Rn] 5f¹⁴ 7s² 7p¹"
+};
+
+const SUPERSCRIPTS = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+const toSup = (n) => String(n).replace(/\d/g, (d) => SUPERSCRIPTS[d]);
+
+export function getElectronConfiguration(z) {
+  const num = Number(z);
+  if (!Number.isInteger(num) || num < 1 || num > 118) return "Not available";
+  if (CONFIG_EXCEPTIONS[num]) return CONFIG_EXCEPTIONS[num];
+
+  let rem = num;
+  const parts = [];
+  for (const [orb, cap] of AUFBAU_ORDER) {
+    if (rem <= 0) break;
+    const take = Math.min(rem, cap);
+    parts.push(`${orb}${toSup(take)}`);
+    rem -= take;
+  }
+  return parts.join(" ");
+}

@@ -315,3 +315,55 @@ export function analyzeAtomVSEPR(molecule, atomId) {
     limitations
   };
 }
+
+/**
+ * Compute molecular polarity from Pauling electronegativity differences and 2D/3D bond geometry.
+ * Respects explicit validated polarity metadata if present on the molecule.
+ */
+export function computeMolecularPolarity(molecule) {
+  if (!molecule || !Array.isArray(molecule.atoms) || molecule.atoms.length === 0) {
+    return { polar: false, netMagnitude: 0, bondDipoles: [], explanation: "No atoms present." };
+  }
+  if (molecule.polarity && typeof molecule.polarity.polar === "boolean") {
+    return {
+      polar: molecule.polarity.polar,
+      netMagnitude: molecule.polarity.dipoleMomentD ?? (molecule.polarity.polar ? 1 : 0),
+      bondDipoles: [],
+      explanation: molecule.polarity.explanation || (molecule.polarity.polar ? "Polar molecule." : "Nonpolar molecule.")
+    };
+  }
+
+  const atomMap = new Map(molecule.atoms.map((a) => [a.id, a]));
+  let sumX = 0, sumY = 0, sumZ = 0;
+  const bondDipoles = [];
+
+  for (const b of molecule.bonds || []) {
+    const a1 = atomMap.get(b.atom1Id);
+    const a2 = atomMap.get(b.atom2Id);
+    if (!a1 || !a2) continue;
+    const en1 = getElement(a1.element).en;
+    const en2 = getElement(a2.element).en;
+    if (en1 == null || en2 == null) continue;
+    const dEn = en2 - en1;
+    const dx = (a2.x || 0) - (a1.x || 0);
+    const dy = (a2.y || 0) - (a1.y || 0);
+    const dz = (a2.z || 0) - (a1.z || 0);
+    const len = Math.hypot(dx, dy, dz) || 1;
+    sumX += (dx / len) * dEn;
+    sumY += (dy / len) * dEn;
+    sumZ += (dz / len) * dEn;
+    if (Math.abs(dEn) >= 0.4) {
+      bondDipoles.push({ bondId: b.id, from: dEn > 0 ? a1.id : a2.id, to: dEn > 0 ? a2.id : a1.id, dEn: Math.abs(dEn) });
+    }
+  }
+
+  const netMagnitude = Math.round(Math.hypot(sumX, sumY, sumZ) * 100) / 100;
+  const polar = netMagnitude >= 0.25;
+  const explanation = polar
+    ? `Net dipole vector magnitude ${netMagnitude} (asymmetric polar bonds or lone pairs).`
+    : bondDipoles.length > 0
+      ? "Contains polar bonds, but symmetric geometry cancels the bond dipoles."
+      : "No significant electronegativity differences; nonpolar.";
+
+  return { polar, netMagnitude, bondDipoles, explanation };
+}

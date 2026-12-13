@@ -3,6 +3,7 @@ import { getElement } from "../data/elementsData.js";
 import { getDomainVectors } from "./geometryMath.js";
 import { analyzeAtomVSEPR } from "./moleculeValidation.js";
 import { computeLonePairAngles } from "./moleculeExport.js";
+import { getActiveResonanceView } from "./resonanceEngine.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -190,8 +191,9 @@ export class Builder3DPreview {
     if (this.isFallback || !this.group) return;
 
     disposeGroup(this.group);
-    const atoms = molecule?.atoms || [];
-    const bonds = molecule?.bonds || [];
+    const activeView = getActiveResonanceView(molecule);
+    const atoms = activeView.atoms || [];
+    const bonds = activeView.bonds || [];
     if (!atoms.length) {
       this.modeLabel = "Empty Canvas";
       return;
@@ -277,7 +279,9 @@ export class Builder3DPreview {
       if (!pos) continue;
       const el = getElement(a.element);
       const isCentral = a.id === centralId;
-      const radius = a.element === "H" ? 0.28 : isCentral ? 0.44 : 0.36;
+      const baseRadius = a.element === "H" ? 0.28 : isCentral ? 0.44 : 0.36;
+      const vdwScale = el.vdwRadius ? el.vdwRadius / 150 : 1.05;
+      const radius = this.styleMode === "space-filling" ? Math.max(0.75, Math.min(1.6, vdwScale)) : baseRadius;
 
       const geo = new THREE.SphereGeometry(radius, 24, 24);
       const mat = new THREE.MeshStandardMaterial({
@@ -321,20 +325,47 @@ export class Builder3DPreview {
       const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
 
       const order = Number(b.order) || 1;
+      const isFractional = b.type === "resonance" || b.type === "aromatic" || (order > 1 && !Number.isInteger(order));
       const perp = new THREE.Vector3(1, 0, 0);
       if (Math.abs(dir.dot(perp)) > 0.9) perp.set(0, 0, 1);
       perp.crossVectors(dir, perp).normalize();
 
-      const offsets =
-        order === 1 ? [0] : order === 2 ? [-0.08, 0.08] : [-0.11, 0, 0.11];
-      const cylRadius = order === 1 ? 0.075 : 0.052;
+      if (isFractional) {
+        const geo1 = new THREE.CylinderGeometry(0.06, 0.06, len, 14);
+        const cyl1 = new THREE.Mesh(geo1, bondMat.clone());
+        cyl1.quaternion.copy(quat);
+        cyl1.position.copy(mid).addScaledVector(perp, -0.07);
+        this.group.add(cyl1);
 
-      for (const off of offsets) {
-        const geo = new THREE.CylinderGeometry(cylRadius, cylRadius, len, 14);
-        const cyl = new THREE.Mesh(geo, bondMat.clone());
-        cyl.quaternion.copy(quat);
-        cyl.position.copy(mid).addScaledVector(perp, off);
-        this.group.add(cyl);
+        // Secondary dashed-style delocalized segments
+        const resMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.75,
+          roughness: 0.3
+        });
+        const segments = 5;
+        const segLen = (len / segments) * 0.55;
+        for (let s = 0; s < segments; s++) {
+          const t = (s + 0.5) / segments - 0.5;
+          const geo2 = new THREE.CylinderGeometry(0.045, 0.045, segLen, 12);
+          const cyl2 = new THREE.Mesh(geo2, resMat);
+          cyl2.quaternion.copy(quat);
+          cyl2.position.copy(mid).addScaledVector(dir, t * len).addScaledVector(perp, 0.07);
+          this.group.add(cyl2);
+        }
+      } else {
+        const offsets =
+          order === 1 ? [0] : order === 2 ? [-0.08, 0.08] : [-0.11, 0, 0.11];
+        const cylRadius = order === 1 ? 0.075 : 0.052;
+
+        for (const off of offsets) {
+          const geo = new THREE.CylinderGeometry(cylRadius, cylRadius, len, 14);
+          const cyl = new THREE.Mesh(geo, bondMat.clone());
+          cyl.quaternion.copy(quat);
+          cyl.position.copy(mid).addScaledVector(perp, off);
+          this.group.add(cyl);
+        }
       }
     }
 

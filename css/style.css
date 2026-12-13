@@ -124,10 +124,10 @@ a {
 }
 
 .nav-btn.on {
-  background: linear-gradient(135deg, var(--accent-blue), var(--accent-violet));
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--lime-primary, #a3e635), var(--lime-secondary, #84cc16));
+  color: var(--text-on-accent, #1a2e05);
   border-color: transparent;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .theme-toggle {
@@ -269,10 +269,10 @@ button:disabled {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-blue), var(--accent-violet));
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--lime-primary, #a3e635), var(--lime-secondary, #84cc16));
+  color: var(--text-on-accent, #1a2e05);
   border-color: transparent;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -309,9 +309,9 @@ button:disabled {
 }
 
 .seg button.on {
-  background: var(--accent-blue);
-  color: #ffffff;
-  font-weight: 600;
+  background: var(--lime-primary, #a3e635);
+  color: var(--text-on-accent, #1a2e05);
+  font-weight: 700;
 }
 
 /* ===== CARDS, GRIDS & TAGS ===== */

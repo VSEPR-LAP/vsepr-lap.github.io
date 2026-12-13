@@ -1,0 +1,511 @@
+/* ===== WEBSITE-WIDE MOTION DESIGN SYSTEM ===== */
+
+/* Top slim scroll-progress bar */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 90;
+  background: linear-gradient(90deg, var(--lime-secondary), var(--lime-primary));
+  transform: scaleX(var(--scroll-p, 0));
+  transform-origin: left center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-std);
+}
+
+.scroll-progress.is-visible {
+  opacity: 1;
+}
+
+/* Sticky header scroll compaction */
+.site-header {
+  transition:
+    background-color var(--dur-nav) var(--ease-std),
+    border-color var(--dur-nav) var(--ease-std),
+    box-shadow var(--dur-nav) var(--ease-std);
+}
+
+.site-header .nav-inner {
+  transition: padding var(--dur-nav) var(--ease-std);
+}
+
+.site-header.is-scrolled {
+  background: rgba(17, 26, 20, 0.97);
+  border-bottom-color: rgba(163, 230, 53, 0.24);
+  box-shadow: var(--shadow-header);
+}
+
+.site-header.is-scrolled .nav-inner {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Brand SVG introduction (once per browser session) */
+.brand-mark-svg .brand-hex {
+  stroke-dasharray: 160;
+  stroke-dashoffset: 0;
+}
+
+.brand-mark-svg .brand-bond {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+}
+
+.brand.is-brand-intro .brand-mark-svg .brand-hex {
+  animation: brandStrokeDraw 560ms var(--ease-enter) both;
+}
+
+.brand.is-brand-intro .brand-mark-svg .brand-bond {
+  animation: brandBondDraw 460ms var(--ease-enter) 140ms both;
+}
+
+.brand.is-brand-intro .brand-text {
+  animation: brandTextReveal 440ms var(--ease-enter) 120ms both;
+}
+
+@keyframes brandStrokeDraw {
+  from {
+    stroke-dashoffset: 160;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes brandBondDraw {
+  from {
+    stroke-dashoffset: 28;
+    opacity: 0.2;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes brandTextReveal {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Sliding active navigation indicator */
+.nav-tabs {
+  position: relative;
+}
+
+.nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 0;
+  border-radius: 10px;
+  background: var(--lime-primary);
+  box-shadow: 0 2px 12px rgba(163, 230, 53, 0.3);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition:
+    transform var(--dur-nav) var(--ease-std),
+    width var(--dur-nav) var(--ease-std),
+    opacity var(--dur-fast) var(--ease-std);
+}
+
+.nav-indicator.is-ready {
+  opacity: 1;
+}
+
+.nav-btn {
+  position: relative;
+  z-index: 1;
+  transition:
+    color var(--dur-fast) var(--ease-std),
+    background-color var(--dur-fast) var(--ease-std),
+    border-color var(--dur-fast) var(--ease-std),
+    transform var(--dur-fast) var(--ease-std);
+}
+
+.nav-btn:hover:not(.on) {
+  transform: translateY(-1px);
+}
+
+/* When sliding indicator is active on desktop, let indicator provide the lime fill */
+.nav-tabs.has-indicator .nav-btn.on {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Section / page transitions (outgoing fade-out + incoming upward fade-in) */
+.lab-section {
+  display: none;
+}
+
+.lab-section.on {
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.lab-section.is-leaving {
+  display: block;
+  position: absolute;
+  top: var(--space-md, 24px);
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 0;
+  animation: sectionLeave 180ms var(--ease-exit) forwards;
+}
+
+.lab-section.on.is-entering {
+  animation: sectionEnter var(--dur-page) var(--ease-enter) both;
+}
+
+@keyframes sectionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sectionLeave {
+  from {
+    opacity: 0.7;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Ambient homepage hero background (subtle 12s drift, homepage only) */
+.hero-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-panel::before {
+  content: "";
+  position: absolute;
+  inset: -35% -20%;
+  background:
+    radial-gradient(circle at 22% 32%, rgba(163, 230, 53, 0.12) 0%, transparent 46%),
+    radial-gradient(circle at 78% 68%, rgba(132, 204, 22, 0.09) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+  animation: heroAmbientDrift var(--dur-ambient) ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes heroAmbientDrift {
+  0% {
+    transform: translate3d(-1.5%, -1.5%, 0) scale(1);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(2%, 1.5%, 0) scale(1.04);
+    opacity: 1;
+  }
+}
+
+/* Scroll reveal system (safe by default; only hides below-fold elements when JS marks .reveal-pending) */
+.reveal-pending {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.reveal-ready {
+  transition:
+    opacity var(--dur-slow) var(--ease-enter) var(--reveal-delay, 0ms),
+    transform var(--dur-slow) var(--ease-enter) var(--reveal-delay, 0ms);
+}
+
+.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Interactive Card Micro-Interactions */
+.card.interactive,
+.al-clickable-card,
+.shape-card,
+.ref-card {
+  transition:
+    transform var(--dur-card) var(--ease-std),
+    border-color var(--dur-card) var(--ease-std),
+    background-color var(--dur-card) var(--ease-std),
+    box-shadow var(--dur-card) var(--ease-std);
+}
+
+.card.interactive:hover,
+.al-clickable-card:hover,
+.shape-card:hover,
+.ref-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-lime);
+  background: var(--bg-card-hover);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.ref-svg-box svg,
+.shape-svg-box svg {
+  transition: transform var(--dur-card) var(--ease-std);
+}
+
+.ref-card:hover .ref-svg-box svg,
+.shape-card:hover .shape-svg-box svg {
+  transform: scale(1.035);
+}
+
+/* Button micro-interactions */
+button {
+  transition:
+    border-color var(--dur-fast) var(--ease-std),
+    background-color var(--dur-fast) var(--ease-std),
+    color var(--dur-fast) var(--ease-std),
+    box-shadow var(--dur-fast) var(--ease-std),
+    transform var(--dur-fast) var(--ease-std);
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+button.is-loading {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+button.is-success {
+  border-color: var(--lime-primary) !important;
+  box-shadow: 0 0 0 2px rgba(163, 230, 53, 0.28);
+}
+
+/* Hybridization card expand reveal */
+.open .det {
+  animation: detReveal var(--dur-std) var(--ease-enter) both;
+}
+
+@keyframes detReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Modal opening & closing transitions */
+.mb-modal {
+  opacity: 0;
+  transition: opacity var(--dur-modal) var(--ease-std);
+}
+
+.mb-modal .mb-modal-backdrop {
+  opacity: 0;
+  transition: opacity var(--dur-modal) var(--ease-std);
+}
+
+.mb-modal .mb-modal-dialog {
+  opacity: 0;
+  transform: scale(0.96) translateY(8px);
+  transition:
+    opacity var(--dur-modal) var(--ease-enter),
+    transform var(--dur-modal) var(--ease-enter);
+}
+
+.mb-modal.is-open {
+  opacity: 1;
+}
+
+.mb-modal.is-open .mb-modal-backdrop {
+  opacity: 1;
+}
+
+.mb-modal.is-open .mb-modal-dialog {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.mb-modal.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mb-modal.is-closing .mb-modal-backdrop {
+  opacity: 0;
+}
+
+.mb-modal.is-closing .mb-modal-dialog {
+  opacity: 0;
+  transform: scale(0.97) translateY(6px);
+  transition-timing-function: var(--ease-exit);
+}
+
+/* Search autocomplete & filter chip transitions */
+.al-autocomplete {
+  animation: dropdownReveal 180ms var(--ease-enter) both;
+}
+
+@keyframes dropdownReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.al-filter-chip {
+  animation: chipPop 190ms var(--ease-enter) both;
+  transition:
+    background-color var(--dur-fast) var(--ease-std),
+    border-color var(--dur-fast) var(--ease-std),
+    transform var(--dur-fast) var(--ease-std);
+}
+
+.al-filter-chip:hover {
+  background: rgba(163, 230, 53, 0.16);
+  border-color: var(--lime-primary);
+}
+
+@keyframes chipPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Loading Skeletons */
+.al-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.al-skeleton-card {
+  height: 176px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(
+    90deg,
+    var(--bg-card) 25%,
+    var(--bg-card-hover) 50%,
+    var(--bg-card) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.al-3d-skeleton {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 380px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--bg-secondary) 25%,
+    var(--bg-card-hover) 50%,
+    var(--bg-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.2s ease-in-out infinite;
+  transition: opacity 200ms var(--ease-std);
+}
+
+.al-3d-skeleton.is-done {
+  opacity: 0;
+}
+
+select,
+input {
+  transition: border-color var(--dur-fast) var(--ease-std), box-shadow var(--dur-fast) var(--ease-std);
+}
+
+select:hover,
+input:hover {
+  border-color: rgba(163, 230, 53, 0.35);
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Reduced motion override */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress,
+  .site-header,
+  .site-header .nav-inner,
+  .nav-indicator,
+  .nav-btn,
+  .lab-section.on.is-entering,
+  .lab-section.is-leaving,
+  .hero-panel::before,
+  .brand.is-brand-intro .brand-mark-svg .brand-hex,
+  .brand.is-brand-intro .brand-mark-svg .brand-bond,
+  .brand.is-brand-intro .brand-text,
+  .reveal-pending,
+  .reveal-ready,
+  .card.interactive,
+  .al-clickable-card,
+  .shape-card,
+  .ref-card,
+  .mb-modal,
+  .mb-modal .mb-modal-backdrop,
+  .mb-modal .mb-modal-dialog,
+  .al-autocomplete,
+  .al-filter-chip,
+  .al-skeleton-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .reveal-pending {
+    opacity: 1 !important;
+  }
+
+  .hero-panel::before {
+    opacity: 0.7;
+  }
+}

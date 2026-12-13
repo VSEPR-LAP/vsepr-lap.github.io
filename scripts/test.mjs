@@ -10,9 +10,18 @@ import {
   renderMultipleBondDiagram,
   renderRepulsionHierarchyDiagram
 } from "../js/ui/diagrams.js";
-import { MoleculeStore, computeFormula, computeMolecularStats } from "../js/engine/moleculeBuilder.js";
-import { analyzeAtomVSEPR, validateMolecule } from "../js/engine/moleculeValidation.js";
+import { MoleculeStore, computeFormula, computeMolecularStats, getBondOrder } from "../js/engine/moleculeBuilder.js";
+import { analyzeAtomVSEPR, computeMolecularPolarity, validateMolecule } from "../js/engine/moleculeValidation.js";
 import { exportMoleculeSVG, parseMoleculeJSON, serializeMoleculeJSON } from "../js/engine/moleculeExport.js";
+import { ELEMENTS, getElement, getElementByZ, searchElements } from "../js/data/elementsData.js";
+import { MOLECULE_LIBRARY, searchMolecules } from "../js/data/moleculeLibrary.js";
+import {
+  bondPairKey,
+  computeAverageBondOrders,
+  diffContributors,
+  getActiveResonanceView,
+  validateResonance
+} from "../js/engine/resonanceEngine.js";
 
 const approx = (actual, expected, tol = 0.25, msg = "") => {
   assert.ok(
@@ -243,6 +252,95 @@ assert.ok(renderEquatorialPreferenceDiagram().includes("Equatorial LP"));
   const val = validateMolecule(hypo.molecule);
   assert.equal(val.status, "warning");
   assert.ok(val.warnings.some((w) => w.title.includes("Exceeded octet")));
+}
+
+// 9. 118-element periodic table validation
+{
+  assert.equal(ELEMENTS.length, 118, "ELEMENTS must contain all 118 elements");
+  const seenZ = new Set();
+  const seenSym = new Set();
+  for (const el of ELEMENTS) {
+    assert.ok(!seenZ.has(el.z), `Duplicate Z: ${el.z}`);
+    assert.ok(!seenSym.has(el.sym), `Duplicate symbol: ${el.sym}`);
+    seenZ.add(el.z);
+    seenSym.add(el.sym);
+  }
+  assert.equal(getElementByZ(118)?.sym, "Og");
+  assert.equal(getElement("Au").z, 79);
+  assert.ok(searchElements("gold", "transition").some((e) => e.sym === "Au"));
+  assert.ok(searchElements("", "lanthanide").length === 15);
+  assert.ok(searchElements("", "actinide").length === 15);
+}
+
+// 10. Resonance engine, compound library, polarity & extended JSON
+{
+  const expectedResonanceOrders = {
+    o3: 1.5,
+    no3_minus: 1.33,
+    co3_2minus: 1.33,
+    no2_minus: 1.5,
+    c6h6: 1.5,
+    so4_2minus: 1.5,
+    po4_3minus: 1.25
+  };
+
+  for (const [id, expectedOrder] of Object.entries(expectedResonanceOrders)) {
+    const entry = MOLECULE_LIBRARY.find((m) => m.id === id);
+    assert.ok(entry, `Missing library entry: ${id}`);
+    const mol = entry.build();
+    assert.ok(mol.resonance?.enabled, `${id} should have resonance enabled`);
+    const check = validateResonance(mol);
+    assert.ok(check.valid, `${id} resonance validation failed: ${check.errors.join(", ")}`);
+
+    const avgOrders = computeAverageBondOrders(mol.resonance.contributors);
+    mol.resonance.mode = "hybrid";
+    const hybridView = getActiveResonanceView(mol);
+    const hasExpected = hybridView.bonds.some((b) => Math.abs(getBondOrder(b) - expectedOrder) < 0.02);
+    assert.ok(hasExpected, `${id} hybrid should have bond order ~${expectedOrder}`);
+    assert.ok(avgOrders.size > 0);
+  }
+
+  // Diff contributors on O3
+  const o3 = MOLECULE_LIBRARY.find((m) => m.id === "o3").build();
+  const diff = diffContributors(o3.resonance.contributors[0], o3.resonance.contributors[1]);
+  assert.equal(diff.changedBondKeys.size, 2);
+  assert.equal(diff.changedAtomIds.size, 2);
+
+  // Polarity checks
+  assert.equal(computeMolecularPolarity(MOLECULE_LIBRARY.find((m) => m.id === "h2o").build()).polar, true);
+  assert.equal(computeMolecularPolarity(MOLECULE_LIBRARY.find((m) => m.id === "co2").build()).polar, false);
+  assert.equal(computeMolecularPolarity(MOLECULE_LIBRARY.find((m) => m.id === "xef4").build()).polar, false);
+  assert.equal(computeMolecularPolarity(MOLECULE_LIBRARY.find((m) => m.id === "sf4").build()).polar, true);
+
+  // Extended JSON schema import (ozone-style resonanceStructures + position)
+  const extJson = JSON.stringify({
+    molecule: "O3",
+    name: "Ozone",
+    centralAtom: "O1",
+    atoms: [
+      { id: "O1", element: "O", formalCharge: 1, lonePairs: 1, position: [0, 0, 0] },
+      { id: "O2", element: "O", formalCharge: 0, lonePairs: 2, position: [1.16, 0.73, 0] },
+      { id: "O3", element: "O", formalCharge: -1, lonePairs: 3, position: [-1.16, 0.73, 0] }
+    ],
+    resonanceStructures: [
+      { id: "R1", bonds: [{ from: "O1", to: "O2", order: 2 }, { from: "O1", to: "O3", order: 1 }] },
+      { id: "R2", bonds: [{ from: "O1", to: "O2", order: 1 }, { from: "O1", to: "O3", order: 2 }] }
+    ],
+    resonanceHybrid: { bondOrder: 1.5, delocalized: true }
+  });
+  const parsedExt = parseMoleculeJSON(extJson);
+  assert.equal(parsedExt.atoms.length, 3);
+  assert.equal(parsedExt.resonance.contributors.length, 2);
+  assert.equal(parsedExt.resonance.enabled, true);
+
+  // Invalid bond reference must throw
+  assert.throws(() => parseMoleculeJSON({ atoms: [{ id: "a1", element: "O" }], bonds: [{ from: "a1", to: "missing", order: 1 }] }));
+
+  // SVG export of resonance hybrid
+  o3.resonance.mode = "hybrid";
+  const hybridSvg = exportMoleculeSVG({ ...o3, bonds: getActiveResonanceView(o3).bonds });
+  assert.ok(hybridSvg.includes("1.5"), "Hybrid SVG should display 1.5 bond order");
+  assert.ok(searchMolecules("ozone", { resonanceOnly: true }).some((m) => m.id === "o3"));
 }
 
 console.log("All VSEPR Lab unit & scientific accuracy tests passed!");

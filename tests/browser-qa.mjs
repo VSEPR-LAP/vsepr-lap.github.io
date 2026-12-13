@@ -348,6 +348,35 @@ try {
   assert.equal(builderCheck.afterClearAtoms, 0);
   assert.equal(builderCheck.afterUndoAtoms, 3);
 
+  // 7b. Atomic Library E2E checks (search, profile, 2D/3D, Open in Builder, 118 elements)
+  const alCheck = await client.eval(`(async () => {
+    document.querySelector('.nav-btn[data-t="atomic-library"]').click();
+    await new Promise((r) => setTimeout(r, 80));
+    const cardsBefore = document.querySelectorAll("#alGrid .al-card").length;
+    const search = document.getElementById("alSearchInput");
+    search.value = "NO3-";
+    search.dispatchEvent(new Event("input"));
+    const cardsFiltered = document.querySelectorAll("#alGrid .al-card").length;
+    document.querySelector('[data-open-compound="o3"]')?.click() || (search.value = "O3", search.dispatchEvent(new Event("input")), document.querySelector('[data-open-compound="o3"]').click());
+    await new Promise((r) => setTimeout(r, 60));
+    const profileTitle = document.querySelector("#alProfileView h2")?.textContent || "";
+    document.getElementById("alOpenBuilderBtn").click();
+    await new Promise((r) => setTimeout(r, 60));
+    const builderSectionOn = document.getElementById("builder").classList.contains("on");
+    const builderAtoms = document.querySelectorAll("#mbLayerAtoms .mb-atom-g").length;
+    document.querySelector('.nav-btn[data-t="atomic-library"]').click();
+    document.getElementById("alBackBtn")?.click();
+    document.querySelector('[data-al-tab="elements"]').click();
+    const elCards = document.querySelectorAll("#alGrid .al-el-card").length;
+    return { cardsBefore, cardsFiltered, profileTitle, builderSectionOn, builderAtoms, elCards };
+  })()`);
+  assert.ok(alCheck.cardsBefore >= 150, `Expected >=150 cards in Atomic Library, got ${alCheck.cardsBefore}`);
+  assert.ok(alCheck.cardsFiltered >= 1, "Normalized NO3- search should match at least 1 card");
+  assert.ok(alCheck.profileTitle.includes("Ozone"), "Profile should display Ozone");
+  assert.equal(alCheck.builderSectionOn, true, "Open in Molecule Builder should navigate to Builder");
+  assert.equal(alCheck.builderAtoms, 3, "Ozone should have 3 atoms in Builder");
+  assert.equal(alCheck.elCards, 118, "118 Elements tab should render all 118 elements");
+
   // 8. Responsive checks across Desktop, Tablet, Mobile
   for (const vp of [
     { name: "desktop", width: 1440, height: 900, mobile: false },
@@ -362,7 +391,7 @@ try {
     });
     await delay(160);
 
-    for (const sec of ["home", "theory", "geometry", "lab", "builder", "reference", "practice", "glossary"]) {
+    for (const sec of ["home", "theory", "geometry", "lab", "builder", "atomic-library", "reference", "practice", "glossary"]) {
       const metrics = await client.eval(`(() => {
         document.querySelector('.nav-btn[data-t="${sec}"]').click();
         const sw = document.documentElement.scrollWidth;

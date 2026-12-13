@@ -54,7 +54,7 @@ export function serializeMoleculeJSON(molecule) {
   return JSON.stringify(
     {
       format: "vsepr-lab-molecule",
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       molecule
     },
@@ -65,11 +65,82 @@ export function serializeMoleculeJSON(molecule) {
 
 export function parseMoleculeJSON(jsonText) {
   const parsed = typeof jsonText === "string" ? JSON.parse(jsonText) : jsonText;
-  const mol = parsed && parsed.molecule ? parsed.molecule : parsed;
-  if (!mol || !Array.isArray(mol.atoms) || !Array.isArray(mol.bonds)) {
-    throw new Error("Invalid molecule JSON: missing atoms or bonds.");
+  const mol = parsed && parsed.molecule && typeof parsed.molecule === "object" ? parsed.molecule : parsed;
+  if (!mol || !Array.isArray(mol.atoms)) {
+    throw new Error("Invalid molecule JSON: missing atoms array.");
   }
-  return mol;
+
+  // Support both internal format (bonds with atom1Id/atom2Id) and extended schema (bonds/resonanceStructures with from/to, atoms[].position)
+  const atomIds = new Set();
+  const normalizedAtoms = mol.atoms.map((a, idx) => {
+    const id = a.id || `a_${idx + 1}`;
+    atomIds.add(id);
+    const pos = Array.isArray(a.position) ? a.position : null;
+    return {
+      ...a,
+      id,
+      element: a.element || "C",
+      x: typeof a.x === "number" ? a.x : pos ? 320 + pos[0] * 60 : 320 + idx * 60,
+      y: typeof a.y === "number" ? a.y : pos ? 200 - pos[1] * 60 : 200,
+      z: typeof a.z === "number" ? a.z : pos ? pos[2] * 60 : 0,
+      formalCharge: Number(a.formalCharge) || 0,
+      lonePairs: typeof a.lonePairs === "number" ? a.lonePairs : 0
+    };
+  });
+
+  const rawBonds = Array.isArray(mol.bonds)
+    ? mol.bonds
+    : Array.isArray(mol.resonanceStructures) && mol.resonanceStructures[0]?.bonds
+      ? mol.resonanceStructures[0].bonds
+      : [];
+
+  const normalizedBonds = rawBonds.map((b, idx) => {
+    const atom1Id = b.atom1Id || b.from;
+    const atom2Id = b.atom2Id || b.to;
+    if (!atomIds.has(atom1Id) || !atomIds.has(atom2Id)) {
+      throw new Error(`Invalid bond reference in JSON: ${atom1Id} -> ${atom2Id}`);
+    }
+    const order = typeof b.order === "number" ? b.order : b.type === "double" ? 2 : b.type === "triple" ? 3 : b.type === "resonance" || b.type === "aromatic" ? 1.5 : 1;
+    const type = b.type || (order === 2 ? "double" : order === 3 ? "triple" : !Number.isInteger(order) ? "resonance" : "single");
+    return {
+      ...b,
+      id: b.id || `b_${idx + 1}`,
+      atom1Id,
+      atom2Id,
+      type,
+      order
+    };
+  });
+
+  let resonance = mol.resonance;
+  if (!resonance && Array.isArray(mol.resonanceStructures) && mol.resonanceStructures.length > 0) {
+    resonance = {
+      enabled: true,
+      mode: "lewis",
+      activeIndex: 0,
+      contributors: mol.resonanceStructures.map((rs, idx) => ({
+        id: rs.id || `R${idx + 1}`,
+        label: rs.label || `Contributor ${idx + 1}`,
+        weight: rs.weight ?? 1 / mol.resonanceStructures.length,
+        atoms: rs.atoms || [],
+        bonds: (rs.bonds || []).map((b) => ({
+          from: b.from || b.atom1Id,
+          to: b.to || b.atom2Id,
+          order: b.order ?? 1,
+          type: b.type
+        }))
+      })),
+      hybrid: mol.resonanceHybrid || { delocalized: true }
+    };
+  }
+
+  return {
+    ...mol,
+    atoms: normalizedAtoms,
+    bonds: normalizedBonds,
+    selectedCentralAtomId: mol.selectedCentralAtomId || mol.centralAtom || normalizedAtoms[0]?.id || null,
+    resonance: resonance || { enabled: false, mode: "lewis", activeIndex: 0, contributors: [], hybrid: null }
+  };
 }
 
 function escapeXml(str) {
@@ -193,6 +264,18 @@ export function exportMoleculeSVG(molecule, { background = "#0b1123", theme = "d
       const x2 = a2.x - ux * pad;
       const y2 = a2.y - uy * pad;
 
+      if (b.type === "resonance" || b.type === "aromatic" || (typeof b.order === "number" && !Number.isInteger(b.order))) {
+        const off = 4;
+        const orderLabel = typeof b.order === "number" ? b.order.toFixed(2).replace(/\.?0+$/, "") : "1.5";
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        return `<line x1="${x1 + nx * off}" y1="${y1 + ny * off}" x2="${x2 + nx * off}" y2="${y2 + ny * off}" stroke="${strokeMain}" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="${x1 - nx * off}" y1="${y1 - ny * off}" x2="${x2 - nx * off}" y2="${y2 - ny * off}" stroke="${strokeMain}" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round"/>
+                <text x="${mx}" y="${my - 6}" fill="#38bdf8" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">${orderLabel}</text>`;
+      }
+      if (b.type === "ionic") {
+        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeMain}" stroke-width="2.2" stroke-dasharray="3 5" stroke-linecap="round"/>`;
+      }
       if (b.type === "double" || b.order === 2) {
         const off = 4;
         return `<line x1="${x1 + nx * off}" y1="${y1 + ny * off}" x2="${x2 + nx * off}" y2="${y2 + ny * off}" stroke="${strokeMain}" stroke-width="2.5" stroke-linecap="round"/>

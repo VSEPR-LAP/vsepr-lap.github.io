@@ -546,9 +546,10 @@
 }
 
 .mb-mob-tab.on {
-  background: var(--accent-blue);
-  border-color: var(--accent-blue);
-  color: #ffffff;
+  background: var(--lime-primary, #a3e635);
+  border-color: var(--lime-primary, #a3e635);
+  color: var(--text-on-accent, #1a2e05);
+  font-weight: 700;
 }
 
 /* Resonance, Library, and 118-element Periodic Table additions */

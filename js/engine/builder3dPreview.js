@@ -281,13 +281,19 @@ export class Builder3DPreview {
       const isCentral = a.id === centralId;
       const baseRadius = a.element === "H" ? 0.28 : isCentral ? 0.44 : 0.36;
       const vdwScale = el.vdwRadius ? el.vdwRadius / 150 : 1.05;
-      const radius = this.styleMode === "space-filling" ? Math.max(0.75, Math.min(1.6, vdwScale)) : baseRadius;
+      const radius =
+        this.styleMode === "space-filling"
+          ? Math.max(0.75, Math.min(1.6, vdwScale))
+          : this.styleMode === "wireframe"
+            ? 0.14
+            : baseRadius;
 
       const geo = new THREE.SphereGeometry(radius, 24, 24);
       const mat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(el.color || "#4dd8ff"),
         roughness: 0.32,
-        metalness: 0.12
+        metalness: 0.12,
+        wireframe: this.styleMode === "wireframe"
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.copy(pos);

@@ -2,6 +2,7 @@ import { initTheoryAndHome } from "./ui/theorySection.js";
 import { initGeometrySection } from "./ui/geometrySection.js";
 import { initLabSection } from "./ui/labSection.js";
 import { initMoleculeBuilderSection } from "./ui/moleculeBuilderSection.js";
+import { initAtomicLibrarySection } from "./ui/atomicLibrarySection.js";
 import { initReferenceAndGlossary } from "./ui/referenceSection.js";
 import { initQuizSection } from "./ui/quizSection.js";
 
@@ -11,6 +12,7 @@ const VALID_SECTIONS = new Set([
   "geometry",
   "lab",
   "builder",
+  "atomic-library",
   "reference",
   "practice",
   "glossary"
@@ -56,6 +58,14 @@ function bootstrap() {
 
   const labApi = initLabSection();
   const builderApi = initMoleculeBuilderSection();
+  const atomicLibraryApi = initAtomicLibrarySection({
+    onOpenInBuilder(moleculeCopy) {
+      if (builderApi && builderApi.store) {
+        builderApi.store.loadMolecule(moleculeCopy);
+        navigate("builder");
+      }
+    }
+  });
   let theoryApi = null;
 
   function navigate(sectionId, options = {}) {
@@ -82,6 +92,7 @@ function bootstrap() {
 
     labApi.setActive(target === "lab");
     builderApi.setActive(target === "builder");
+    atomicLibraryApi.setActive(target === "atomic-library");
 
     if (!options.skipHash) {
       const desiredHash = `#${target}`;

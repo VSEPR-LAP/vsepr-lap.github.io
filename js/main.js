@@ -13,6 +13,7 @@ import {
   playBrandIntroOnce,
   triggerSectionTransition
 } from "./ui/motion.js";
+import { initLimeAurora } from "./ui/limeAurora.js";
 
 const VALID_SECTIONS = new Set([
   "home",
@@ -37,6 +38,11 @@ function bootstrap() {
   enforceDarkLab();
   initScrollChrome();
   playBrandIntroOnce();
+
+  const initialHashSection = window.location.hash.replace(/^#/, "").trim();
+  const limeAurora = initLimeAurora({
+    initialSection: VALID_SECTIONS.has(initialHashSection) ? initialHashSection : "home"
+  });
 
   const revealObserver = createRevealObserver();
   const labApi = initLabSection();
@@ -88,6 +94,7 @@ function bootstrap() {
     labApi.setActive(target === "lab");
     builderApi.setActive(target === "builder");
     atomicLibraryApi.setActive(target === "atomic-library");
+    limeAurora.setSection(target);
 
     if (targetEl) {
       if (!options.skipEntrance) {

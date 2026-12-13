@@ -78,4 +78,13 @@
   --ease-std: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Lime Aurora Interactive Background & Lighting Tokens */
+  --aurora-primary: #A3E635;
+  --aurora-secondary: #84CC16;
+  --aurora-deep: #365314;
+  --aurora-spotlight-size: 920px;
+  --aurora-halo-size: 1560px;
+  --dur-aurora-idle: 15s;
+  --dur-aurora-fade: 420ms;
 }

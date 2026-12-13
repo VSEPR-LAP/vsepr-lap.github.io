@@ -5,10 +5,21 @@ const BOND_TYPE_ORDER = {
   single: 1,
   double: 2,
   triple: 3,
+  resonance: 1.5,
+  aromatic: 1.5,
   coordinate: 1,
+  ionic: 1,
   wedge: 1,
   dash: 1
 };
+
+export function getBondOrder(bond) {
+  if (!bond) return 1;
+  if (typeof bond.order === "number" && Number.isFinite(bond.order) && bond.order > 0) {
+    return bond.order;
+  }
+  return BOND_TYPE_ORDER[bond.type] ?? 1;
+}
 
 let nextUid = 1;
 function uid(prefix) {
@@ -36,7 +47,15 @@ export function createEmptyMolecule(name = "Untitled Molecule") {
       panY: 0,
       snapToGrid: false,
       showLonePairs: true,
+      showPolarity: false,
       mode: "2d"
+    },
+    resonance: {
+      enabled: false,
+      mode: "lewis",
+      activeIndex: 0,
+      contributors: [],
+      hybrid: null
     },
     metadata: {
       createdAt: new Date().toISOString(),

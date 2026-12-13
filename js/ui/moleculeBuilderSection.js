@@ -1,6 +1,8 @@
-import { COMMON_ELEMENT_SYMBOLS, ELEMENTS, getElement } from "../data/elementsData.js";
-import { MoleculeStore, computeMolecularStats } from "../engine/moleculeBuilder.js";
-import { analyzeAtomVSEPR, getAtomMetrics, validateMolecule } from "../engine/moleculeValidation.js";
+import { COMMON_ELEMENT_SYMBOLS, ELEMENT_CATEGORIES, ELEMENTS, getElement, searchElements } from "../data/elementsData.js";
+import { LIBRARY_CATEGORIES, MOLECULE_LIBRARY, searchMolecules } from "../data/moleculeLibrary.js";
+import { MoleculeStore, computeMolecularStats, getBondOrder } from "../engine/moleculeBuilder.js";
+import { analyzeAtomVSEPR, computeMolecularPolarity, getAtomMetrics, validateMolecule } from "../engine/moleculeValidation.js";
+import { diffContributors, getActiveResonanceView, validateResonance } from "../engine/resonanceEngine.js";
 import {
   computeLonePairAngles,
   deleteSavedMoleculeFromStorage,
@@ -31,9 +33,12 @@ const BOND_TYPES = [
   { id: "single", label: "Single", symbol: "—" },
   { id: "double", label: "Double", symbol: "=" },
   { id: "triple", label: "Triple", symbol: "≡" },
+  { id: "resonance", label: "Resonance (1.5)", symbol: "≍" },
+  { id: "aromatic", label: "Aromatic", symbol: "⌬" },
   { id: "coordinate", label: "Dative", symbol: "→" },
+  { id: "ionic", label: "Ionic", symbol: "⋯" },
   { id: "wedge", label: "Wedge", symbol: "▶" },
-  { id: "dash", label: "Dash", symbol: "⋯" }
+  { id: "dash", label: "Dash", symbol: "⋮" }
 ];
 
 function escapeHtml(str) {
@@ -134,6 +139,7 @@ export function initMoleculeBuilderSection() {
 
           <div class="mb-file-actions">
             <button type="button" class="btn-sm" id="mbNewBtn" title="Create new empty structure">New</button>
+            <button type="button" class="btn-sm btn-primary" id="mbOpenLibraryBtn" title="Browse predefined molecules and resonance compounds">Library</button>
             <button type="button" class="btn-sm" id="mbSaveBtn" title="Save to browser storage">Save</button>
             <button type="button" class="btn-sm" id="mbLoadBtn" title="Load saved or recent structures">Load / Recent</button>
             <button type="button" class="btn-sm" id="mbImportJsonBtn" title="Import molecule JSON file">Import JSON</button>
@@ -183,6 +189,7 @@ export function initMoleculeBuilderSection() {
             <div class="mb-canvas-hud">
               <span id="mbStatusHint" class="mb-status-pill">Tool: Atom (C) · Click canvas to place</span>
               <div class="mb-zoom-controls">
+                <button type="button" class="btn-sm" id="mbPolarityBtn" aria-pressed="false" title="Toggle bond dipole vectors">Dipoles: Off</button>
                 <button type="button" class="btn-sm" id="mbZoomOutBtn" aria-label="Zoom out">−</button>
                 <span id="mbZoomLabel" class="mono">100%</span>
                 <button type="button" class="btn-sm" id="mbZoomInBtn" aria-label="Zoom in">+</button>
@@ -196,6 +203,7 @@ export function initMoleculeBuilderSection() {
             <div id="mb3dContainer" class="mb-3d-container"></div>
             <div class="stage-badge" id="mb3dBadge">Schematic 3D Representation</div>
             <div class="mb-3d-controls">
+              <button type="button" class="btn-sm" id="mb3dStyleBtn" aria-pressed="false">Style: Ball &amp; Stick</button>
               <button type="button" class="btn-sm" id="mb3dLabelsBtn" aria-pressed="true">Labels: On</button>
               <button type="button" class="btn-sm" id="mb3dLpBtn" aria-pressed="true">Lone Pairs: On</button>
               <button type="button" class="btn-sm" id="mb3dResetBtn">Reset View</button>
@@ -214,6 +222,14 @@ export function initMoleculeBuilderSection() {
         <div class="card mb-card" id="mbInspectorCard">
           <h3>Selected Object</h3>
           <div id="mbInspectorContent"></div>
+        </div>
+
+        <div class="card mb-card" id="mbResonanceCard">
+          <div class="mb-card-head">
+            <h3>Resonance &amp; Delocalization</h3>
+            <span id="mbResonanceBadge" class="mb-pill"></span>
+          </div>
+          <div id="mbResonanceContent" aria-live="polite"></div>
         </div>
 
         <div class="card mb-card" id="mbVseprCard">
@@ -242,15 +258,37 @@ export function initMoleculeBuilderSection() {
       </aside>
     </div>
 
-    <!-- Periodic Table Modal -->
+    <!-- Periodic Table Modal (All 118 Elements) -->
     <div id="mbPeriodicModal" class="mb-modal" hidden role="dialog" aria-modal="true" aria-labelledby="mbPeriodicTitle">
       <div class="mb-modal-backdrop" data-close-modal="periodic"></div>
-      <div class="mb-modal-dialog card">
+      <div class="mb-modal-dialog mb-modal-wide card">
         <div class="mb-modal-head">
-          <h3 id="mbPeriodicTitle">Select Element (Periodic Table)</h3>
+          <h3 id="mbPeriodicTitle">Periodic Table of Elements (1–118)</h3>
           <button type="button" class="btn-sm" data-close-modal="periodic">Close</button>
         </div>
+        <div class="mb-modal-filters">
+          <input type="search" id="mbPtSearch" class="mb-search-input" placeholder="Search by name, symbol, or atomic number..." aria-label="Search elements">
+          <select id="mbPtCategory" aria-label="Filter by element category"></select>
+        </div>
         <div class="mb-ptable-grid" id="mbPeriodicGrid"></div>
+        <div class="mb-pt-details" id="mbPtDetails">Hover or select an element to inspect its chemical properties.</div>
+      </div>
+    </div>
+
+    <!-- Compound Library Modal -->
+    <div id="mbLibraryModal" class="mb-modal" hidden role="dialog" aria-modal="true" aria-labelledby="mbLibraryTitle">
+      <div class="mb-modal-backdrop" data-close-modal="library"></div>
+      <div class="mb-modal-dialog mb-modal-wide card">
+        <div class="mb-modal-head">
+          <h3 id="mbLibraryTitle">Molecule &amp; Compound Library</h3>
+          <button type="button" class="btn-sm" data-close-modal="library">Close</button>
+        </div>
+        <div class="mb-modal-filters">
+          <input type="search" id="mbLibSearch" class="mb-search-input" placeholder="Search by name, formula, VSEPR (e.g. AX2E), or geometry..." aria-label="Search compounds">
+          <select id="mbLibCategory" aria-label="Filter by compound category"></select>
+          <label class="mb-check-label"><input type="checkbox" id="mbLibResonanceOnly"> Resonance only</label>
+        </div>
+        <div class="mb-library-list" id="mbLibraryList"></div>
       </div>
     </div>
 
@@ -300,8 +338,27 @@ export function initMoleculeBuilderSection() {
   const eduContent = root.querySelector("#mbEduContent");
   const periodicModal = root.querySelector("#mbPeriodicModal");
   const periodicGrid = root.querySelector("#mbPeriodicGrid");
+  const ptSearchInput = root.querySelector("#mbPtSearch");
+  const ptCategorySelect = root.querySelector("#mbPtCategory");
+  const ptDetails = root.querySelector("#mbPtDetails");
+  const libraryModal = root.querySelector("#mbLibraryModal");
+  const libraryList = root.querySelector("#mbLibraryList");
+  const libSearchInput = root.querySelector("#mbLibSearch");
+  const libCategorySelect = root.querySelector("#mbLibCategory");
+  const libResonanceOnly = root.querySelector("#mbLibResonanceOnly");
+  const resonanceBadge = root.querySelector("#mbResonanceBadge");
+  const resonanceContent = root.querySelector("#mbResonanceContent");
+  const polarityBtn = root.querySelector("#mbPolarityBtn");
+  const style3dBtn = root.querySelector("#mb3dStyleBtn");
   const savedModal = root.querySelector("#mbSavedModal");
   const savedList = root.querySelector("#mbSavedList");
+
+  if (ptCategorySelect) {
+    ptCategorySelect.innerHTML = ELEMENT_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+  }
+  if (libCategorySelect) {
+    libCategorySelect.innerHTML = LIBRARY_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("");
+  }
 
   const preview3d = new Builder3DPreview(root.querySelector("#mb3dContainer"));
 
@@ -343,14 +400,73 @@ export function initMoleculeBuilderSection() {
     }
   }
 
+  function showElementDetails(el) {
+    if (!ptDetails || !el) return;
+    const ox = (el.oxidationStates || []).join(", ") || "—";
+    const en = el.en != null ? el.en : "—";
+    const cov = el.covalentRadius != null ? `${el.covalentRadius} pm` : "—";
+    const vdw = el.vdwRadius != null ? `${el.vdwRadius} pm` : "—";
+    const vseprNote = el.category === "transition" || el.category === "lanthanide" || el.category === "actinide"
+      ? " · <em>d/f-block: coordination &amp; VSEPR exceptions apply</em>"
+      : "";
+    ptDetails.innerHTML = `<strong>${el.name} (${el.sym}, Z=${el.z})</strong> · Mass: ${el.mass ?? "—"} u · Category: ${el.category} · Valence e⁻: ${el.valence} · EN: ${en} · Ox. states: ${ox} · Cov/vdW r: ${cov} / ${vdw}${vseprNote}`;
+  }
+
   function renderPeriodicTable() {
+    const query = ptSearchInput ? ptSearchInput.value : "";
+    const cat = ptCategorySelect ? ptCategorySelect.value : "all";
+    const matched = new Set(searchElements(query, cat).map((e) => e.z));
+    const isFiltering = Boolean(query.trim()) || (cat && cat !== "all");
+
     periodicGrid.innerHTML = ELEMENTS.map((el) => {
       const isSelected = uiState.element === el.sym;
-      return `<button type="button" class="mb-pt-cell ${isSelected ? "on" : ""}" data-pt-sym="${el.sym}" style="grid-column:${el.group};grid-row:${el.period};" title="${el.name} (Z=${el.z})">
+      const isMatch = matched.has(el.z);
+      let row = el.period;
+      let col = el.group;
+      if (el.z >= 57 && el.z <= 71) {
+        row = 9;
+        col = el.z - 57 + 4;
+      } else if (el.z >= 89 && el.z <= 103) {
+        row = 10;
+        col = el.z - 89 + 4;
+      }
+      const dimClass = isFiltering && !isMatch ? "dimmed" : "";
+      return `<button type="button" class="mb-pt-cell ${isSelected ? "on" : ""} ${dimClass}" data-pt-sym="${el.sym}" style="grid-column:${col};grid-row:${row};" title="${el.name} (Z=${el.z})">
         <span class="mb-pt-z">${el.z}</span>
         <strong class="mb-pt-sym" style="color:${el.color}">${el.sym}</strong>
       </button>`;
     }).join("");
+    showElementDetails(getElement(uiState.element));
+  }
+
+  function renderLibraryList() {
+    if (!libraryList) return;
+    const query = libSearchInput ? libSearchInput.value : "";
+    const category = libCategorySelect ? libCategorySelect.value : "all";
+    const resonanceOnly = Boolean(libResonanceOnly && libResonanceOnly.checked);
+    const items = searchMolecules(query, { category, resonanceOnly });
+    if (!items.length) {
+      libraryList.innerHTML = `<p class="mu">No matching compounds found.</p>`;
+      return;
+    }
+    libraryList.innerHTML = items.map((m) => `
+      <div class="mb-lib-item">
+        <div class="mb-lib-info">
+          <div class="mb-lib-title">
+            <strong>${escapeHtml(m.name)}</strong>
+            <span class="mono mb-lib-formula">${escapeHtml(m.formula)}</span>
+            ${m.hasResonance ? `<span class="mb-pill mb-pill-res">Resonance</span>` : ""}
+          </div>
+          <div class="mb-lib-meta">
+            ${m.vsepr?.notation ? `<span class="mono">${escapeHtml(m.vsepr.notation)}</span> · ` : ""}
+            ${escapeHtml(m.vsepr?.molecularGeometry || "")}
+            ${m.vsepr?.experimentalAngle ? ` · ${m.vsepr.experimentalAngle}°` : ""}
+            · ${m.polarity?.polar ? "Polar" : "Nonpolar"}
+          </div>
+        </div>
+        <button type="button" class="btn-sm btn-primary" data-load-lib="${m.id}">Load</button>
+      </div>
+    `).join("");
   }
 
   function clientToWorld(clientX, clientY) {
@@ -376,13 +492,16 @@ export function initMoleculeBuilderSection() {
 
     emptyHint.hidden = mol.atoms.length > 0 || mol.annotations.length > 0;
 
-    const atomMap = new Map(mol.atoms.map((a) => [a.id, a]));
+    const activeView = getActiveResonanceView(mol);
+    const activeAtoms = activeView.atoms;
+    const activeBonds = activeView.bonds;
+    const atomMap = new Map(activeAtoms.map((a) => [a.id, a]));
     layerBonds.innerHTML = "";
     layerAtoms.innerHTML = "";
     layerAnnotations.innerHTML = "";
 
     // Render bonds
-    for (const b of mol.bonds) {
+    for (const b of activeBonds) {
       const a1 = atomMap.get(b.atom1Id);
       const a2 = atomMap.get(b.atom2Id);
       if (!a1 || !a2) continue;
@@ -414,7 +533,7 @@ export function initMoleculeBuilderSection() {
       hit.setAttribute("stroke-width", "16");
       g.appendChild(hit);
 
-      const addLine = (lx1, ly1, lx2, ly2, w = 2.6) => {
+      const addLine = (lx1, ly1, lx2, ly2, w = 2.6, dash = "", extraClass = "") => {
         const ln = document.createElementNS(SVG_NS, "line");
         ln.setAttribute("x1", lx1);
         ln.setAttribute("y1", ly1);
@@ -422,11 +541,26 @@ export function initMoleculeBuilderSection() {
         ln.setAttribute("y2", ly2);
         ln.setAttribute("stroke-width", String(w));
         ln.setAttribute("stroke-linecap", "round");
-        ln.setAttribute("class", "mb-bond-stroke");
+        if (dash) ln.setAttribute("stroke-dasharray", dash);
+        ln.setAttribute("class", `mb-bond-stroke ${extraClass}`.trim());
         g.appendChild(ln);
       };
 
-      if (b.type === "double" || b.order === 2) {
+      const orderVal = getBondOrder(b);
+      if (b.type === "resonance" || b.type === "aromatic" || !Number.isInteger(orderVal)) {
+        const off = 4;
+        addLine(x1 + nx * off, y1 + ny * off, x2 + nx * off, y2 + ny * off, 2.5);
+        addLine(x1 - nx * off, y1 - ny * off, x2 - nx * off, y2 - ny * off, 2.2, "5 4", "mb-bond-resonance");
+        const ordLabel = document.createElementNS(SVG_NS, "text");
+        ordLabel.setAttribute("x", String((x1 + x2) / 2));
+        ordLabel.setAttribute("y", String((y1 + y2) / 2 - 7));
+        ordLabel.setAttribute("text-anchor", "middle");
+        ordLabel.setAttribute("class", "mb-bond-order-label");
+        ordLabel.textContent = orderVal.toFixed(2).replace(/\.?0+$/, "");
+        g.appendChild(ordLabel);
+      } else if (b.type === "ionic") {
+        addLine(x1, y1, x2, y2, 2.2, "3 5", "mb-bond-ionic");
+      } else if (b.type === "double" || b.order === 2) {
         const off = 4;
         addLine(x1 + nx * off, y1 + ny * off, x2 + nx * off, y2 + ny * off, 2.4);
         addLine(x1 - nx * off, y1 - ny * off, x2 - nx * off, y2 - ny * off, 2.4);
@@ -463,8 +597,42 @@ export function initMoleculeBuilderSection() {
       layerBonds.appendChild(g);
     }
 
+    // Render bond dipole arrows if polarity visualization is enabled
+    if (mol.view.showPolarity) {
+      const polarityInfo = computeMolecularPolarity({ ...mol, atoms: activeAtoms, bonds: activeBonds });
+      for (const bd of polarityInfo.bondDipoles) {
+        const fromA = atomMap.get(bd.from);
+        const toA = atomMap.get(bd.to);
+        if (!fromA || !toA) continue;
+        const dx = toA.x - fromA.x;
+        const dy = toA.y - fromA.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        const nx = -uy, ny = ux;
+        const off = 14;
+        const sx = fromA.x + ux * 20 + nx * off;
+        const sy = fromA.y + uy * 20 + ny * off;
+        const ex = toA.x - ux * 20 + nx * off;
+        const ey = toA.y - uy * 20 + ny * off;
+        const dip = document.createElementNS(SVG_NS, "line");
+        dip.setAttribute("x1", sx);
+        dip.setAttribute("y1", sy);
+        dip.setAttribute("x2", ex);
+        dip.setAttribute("y2", ey);
+        dip.setAttribute("stroke", "#f59e0b");
+        dip.setAttribute("stroke-width", "2");
+        dip.setAttribute("class", "mb-dipole-arrow");
+        layerBonds.appendChild(dip);
+        const head = document.createElementNS(SVG_NS, "polygon");
+        const ax = ex - ux * 6, ay = ey - uy * 6;
+        head.setAttribute("points", `${ex},${ey} ${ax + nx * 4},${ay + ny * 4} ${ax - nx * 4},${ay - ny * 4}`);
+        head.setAttribute("fill", "#f59e0b");
+        layerBonds.appendChild(head);
+      }
+    }
+
     // Render atoms + lone pairs
-    for (const a of mol.atoms) {
+    for (const a of activeAtoms) {
       const el = getElement(a.element);
       const isSelected = mol.selectedAtomId === a.id || uiState.bondSourceAtomId === a.id;
       const isCentral = mol.selectedCentralAtomId === a.id;
@@ -475,7 +643,7 @@ export function initMoleculeBuilderSection() {
 
       // Lone pairs (2 dots) and unpaired electrons
       if (mol.view.showLonePairs) {
-        const angles = computeLonePairAngles(a, mol.bonds, mol.atoms);
+        const angles = computeLonePairAngles(a, activeBonds, activeAtoms);
         const lpCount = Number(a.lonePairs) || 0;
         angles.forEach((ang, idx) => {
           const dist = 26;
@@ -577,15 +745,73 @@ export function initMoleculeBuilderSection() {
       .map(([type, count]) => `<span class="tag">${count} ${type}</span>`)
       .join(" ");
 
+    const polarity = computeMolecularPolarity(mol);
     summaryContent.innerHTML = `
       <dl class="info-kv mb-kv">
         <dt>Formula</dt><dd><strong class="mono">${escapeHtml(stats.formula)}</strong></dd>
         <dt>Atoms / Bonds</dt><dd>${stats.atomCount} atoms · ${stats.bondCount} bonds</dd>
         <dt>Formal Charge</dt><dd>${stats.totalFormalCharge > 0 ? `+${stats.totalFormalCharge}` : stats.totalFormalCharge}</dd>
         <dt>Total Lone Pairs</dt><dd>${stats.totalLonePairs}${stats.totalUnpaired ? ` (${stats.totalUnpaired} unpaired e⁻)` : ""}</dd>
+        <dt>Polarity</dt><dd><strong>${polarity.polar ? "Polar" : "Nonpolar"}</strong> <span class="mu" style="font-size:12px;">(${escapeHtml(polarity.explanation)})</span></dd>
       </dl>
       ${distParts ? `<div class="row" style="margin-top:8px;">${distParts}</div>` : ""}
     `;
+
+    // Render Resonance & Delocalization Panel
+    if (resonanceContent) {
+      const res = mol.resonance;
+      if (!res || !res.enabled || !res.contributors?.length) {
+        if (resonanceBadge) resonanceBadge.textContent = "Localized";
+        resonanceContent.innerHTML = `
+          <p class="mu" style="font-size:13px;margin:0 0 8px;">No resonance contributors active. Load a resonance molecule from <strong>Library</strong> (e.g., O₃, NO₃⁻, CO₃²⁻, Benzene) or use the <strong>Resonance (1.5)</strong> bond tool.</p>
+        `;
+      } else {
+        const mode = res.mode || "lewis";
+        const idx = Math.max(0, Math.min(res.activeIndex || 0, res.contributors.length - 1));
+        if (resonanceBadge) resonanceBadge.textContent = `${res.contributors.length} Contributors`;
+
+        const modeBtns = [
+          { id: "lewis", label: "Lewis Structure" },
+          { id: "comparison", label: "Comparison" },
+          { id: "hybrid", label: "Resonance Hybrid" }
+        ].map((m) => `<button type="button" class="btn-sm ${mode === m.id ? "on" : ""}" data-res-mode="${m.id}">${m.label}</button>`).join("");
+
+        const contribBtns = res.contributors.map((c, i) => {
+          const w = c.weight ? ` (${Math.round(c.weight * 100)}%)` : "";
+          return `<button type="button" class="btn-sm ${i === idx ? "on" : ""}" data-res-idx="${i}">${escapeHtml(c.label || `R${i + 1}`)}${w}</button>`;
+        }).join("");
+
+        let comparisonHtml = "";
+        if (mode === "comparison" && res.contributors.length >= 2) {
+          const c0 = res.contributors[0];
+          const c1 = res.contributors[idx === 0 ? 1 : idx];
+          const diff = diffContributors(c0, c1);
+          comparisonHtml = `
+            <div class="mb-res-compare">
+              <div class="mb-res-compare-col">
+                <strong>${escapeHtml(c0.label || "R1")}</strong>
+                <div class="mu" style="font-size:12px;">${(c0.bonds || []).map((b) => `${b.from}–${b.to}: order ${b.order ?? 1}`).join(" · ")}</div>
+              </div>
+              <div class="mb-res-arrow" title="Electron delocalization">⇄</div>
+              <div class="mb-res-compare-col">
+                <strong>${escapeHtml(c1.label || "R2")}</strong>
+                <div class="mu" style="font-size:12px;">${(c1.bonds || []).map((b) => `${b.from}–${b.to}: order ${b.order ?? 1}`).join(" · ")}</div>
+              </div>
+            </div>
+            <p class="mu" style="font-size:12px;margin:6px 0 0;">Changed between contributors: <strong>${diff.changedBondKeys.size}</strong> bond(s), <strong>${diff.changedAtomIds.size}</strong> atom(s) formal charge/LP. Resonance structures represent electron delocalization in one real hybrid—the molecule does not flip back and forth.</p>
+          `;
+        }
+
+        const resCheck = validateResonance(mol);
+        resonanceContent.innerHTML = `
+          <div class="seg mb-res-modes" role="group" aria-label="Resonance visualization mode">${modeBtns}</div>
+          ${mode !== "hybrid" ? `<div class="mb-res-contribs">${contribBtns}</div>` : ""}
+          ${comparisonHtml}
+          ${res.hybrid?.explanation ? `<div class="callout info" style="margin-top:8px;font-size:12.5px;">${escapeHtml(res.hybrid.explanation)}</div>` : ""}
+          ${!resCheck.valid ? `<div class="callout warn" style="margin-top:6px;font-size:12px;">${escapeHtml(resCheck.errors.join(" "))}</div>` : ""}
+        `;
+      }
+    }
 
     // 2. Selected Object Inspector
     const selAtom = mol.selectedAtomId ? store.getAtom(mol.selectedAtomId) : null;
@@ -1301,6 +1527,65 @@ export function initMoleculeBuilderSection() {
     preview3d.renderMolecule(store.molecule);
   });
 
+  if (style3dBtn) {
+    style3dBtn.addEventListener("click", () => {
+      preview3d.styleMode = preview3d.styleMode === "space-filling" ? "ball-stick" : "space-filling";
+      const isSF = preview3d.styleMode === "space-filling";
+      style3dBtn.textContent = `Style: ${isSF ? "Space-Filling" : "Ball & Stick"}`;
+      style3dBtn.setAttribute("aria-pressed", String(isSF));
+      preview3d.renderMolecule(store.molecule);
+    });
+  }
+
+  if (polarityBtn) {
+    polarityBtn.addEventListener("click", () => {
+      const next = !store.molecule.view.showPolarity;
+      store.setView({ showPolarity: next });
+      polarityBtn.textContent = `Dipoles: ${next ? "On" : "Off"}`;
+      polarityBtn.setAttribute("aria-pressed", String(next));
+    });
+  }
+
+  // Resonance controls
+  if (resonanceContent) {
+    resonanceContent.addEventListener("click", (e) => {
+      const modeBtn = e.target.closest("[data-res-mode]");
+      if (modeBtn && store.molecule.resonance) {
+        store.molecule.resonance.mode = modeBtn.dataset.resMode;
+        syncAll();
+        return;
+      }
+      const idxBtn = e.target.closest("[data-res-idx]");
+      if (idxBtn && store.molecule.resonance) {
+        store.molecule.resonance.activeIndex = Number(idxBtn.dataset.resIdx) || 0;
+        syncAll();
+      }
+    });
+  }
+
+  // Compound Library modal
+  const openLibBtn = root.querySelector("#mbOpenLibraryBtn");
+  if (openLibBtn && libraryModal) {
+    openLibBtn.addEventListener("click", () => {
+      renderLibraryList();
+      libraryModal.hidden = false;
+    });
+    if (libSearchInput) libSearchInput.addEventListener("input", renderLibraryList);
+    if (libCategorySelect) libCategorySelect.addEventListener("change", renderLibraryList);
+    if (libResonanceOnly) libResonanceOnly.addEventListener("change", renderLibraryList);
+    libraryList.addEventListener("click", (e) => {
+      const loadBtn = e.target.closest("[data-load-lib]");
+      if (!loadBtn) return;
+      const entry = MOLECULE_LIBRARY.find((m) => m.id === loadBtn.dataset.loadLib);
+      if (!entry) return;
+      store.loadMolecule(entry.build());
+      libraryModal.hidden = true;
+      uiState.vseprRequested = true;
+      syncAll();
+      setStatus(`Loaded ${entry.name} (${entry.formula})`);
+    });
+  }
+
   // VSEPR central atom & Analyze button
   centralSelect.addEventListener("change", (e) => {
     store.setCentralAtom(e.target.value);
@@ -1314,6 +1599,12 @@ export function initMoleculeBuilderSection() {
   root.querySelector("#mbOpenPeriodicBtn").addEventListener("click", () => {
     renderPeriodicTable();
     periodicModal.hidden = false;
+  });
+  if (ptSearchInput) ptSearchInput.addEventListener("input", renderPeriodicTable);
+  if (ptCategorySelect) ptCategorySelect.addEventListener("change", renderPeriodicTable);
+  periodicGrid.addEventListener("mouseover", (e) => {
+    const cell = e.target.closest("[data-pt-sym]");
+    if (cell) showElementDetails(getElement(cell.dataset.ptSym));
   });
   periodicGrid.addEventListener("click", (e) => {
     const cell = e.target.closest("[data-pt-sym]");
@@ -1329,6 +1620,7 @@ export function initMoleculeBuilderSection() {
     if (!closeTarget) return;
     if (closeTarget.dataset.closeModal === "periodic") periodicModal.hidden = true;
     if (closeTarget.dataset.closeModal === "saved") savedModal.hidden = true;
+    if (closeTarget.dataset.closeModal === "library" && libraryModal) libraryModal.hidden = true;
   });
 
   // Mobile panel tabs

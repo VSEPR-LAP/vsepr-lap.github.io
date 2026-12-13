@@ -13,8 +13,8 @@ import {
 import { MoleculeStore, computeFormula, computeMolecularStats, getBondOrder } from "../js/engine/moleculeBuilder.js";
 import { analyzeAtomVSEPR, computeMolecularPolarity, validateMolecule } from "../js/engine/moleculeValidation.js";
 import { exportMoleculeSVG, parseMoleculeJSON, serializeMoleculeJSON } from "../js/engine/moleculeExport.js";
-import { ELEMENTS, getElement, getElementByZ, searchElements } from "../js/data/elementsData.js";
-import { MOLECULE_LIBRARY, searchMolecules } from "../js/data/moleculeLibrary.js";
+import { ELEMENTS, getElectronConfiguration, getElement, getElementBlock, getElementByZ, searchElements } from "../js/data/elementsData.js";
+import { MOLECULE_LIBRARY, getMoleculeById, searchMolecules } from "../js/data/moleculeLibrary.js";
 import {
   bondPairKey,
   computeAverageBondOrders,
@@ -341,6 +341,40 @@ assert.ok(renderEquatorialPreferenceDiagram().includes("Equatorial LP"));
   const hybridSvg = exportMoleculeSVG({ ...o3, bonds: getActiveResonanceView(o3).bonds });
   assert.ok(hybridSvg.includes("1.5"), "Hybrid SVG should display 1.5 bond order");
   assert.ok(searchMolecules("ozone", { resonanceOnly: true }).some((m) => m.id === "o3"));
+}
+
+// 11. Phase 1 Atomic Library Quality Gate (150+ unique compounds, normalized search, 118 elements config)
+{
+  assert.ok(MOLECULE_LIBRARY.length >= 150, `Expected >= 150 unique compounds, got ${MOLECULE_LIBRARY.length}`);
+  const seen = new Set();
+  for (const entry of MOLECULE_LIBRARY) {
+    assert.ok(!seen.has(entry.id), `Duplicate ID: ${entry.id}`);
+    seen.add(entry.id);
+    const built = entry.build();
+    assert.ok(built.atoms.length > 0, `Built molecule ${entry.id} has no atoms`);
+  }
+
+  const requiredIds = [
+    "h2o", "nh3", "ch4", "co2", "bf3", "o3", "no3_minus", "no2_minus",
+    "co3_2minus", "so3", "so4_2minus", "c6h6", "glucose", "sf4", "xef4", "if7"
+  ];
+  for (const id of requiredIds) {
+    assert.ok(getMoleculeById(id), `Missing required Atomic Library compound: ${id}`);
+  }
+
+  // Normalized formula search
+  assert.ok(searchMolecules("H2O").some((m) => m.id === "h2o"));
+  assert.ok(searchMolecules("CO2").some((m) => m.id === "co2"));
+  assert.ok(searchMolecules("NO3-").some((m) => m.id === "no3_minus"));
+  assert.ok(searchMolecules("SO4^2-").some((m) => m.id === "so4_2minus"));
+  assert.ok(searchMolecules("NH4+").some((m) => m.id === "nh4_plus"));
+
+  // Electron configurations & blocks for all 118 elements
+  for (const el of ELEMENTS) {
+    const cfg = getElectronConfiguration(el.z);
+    assert.ok(cfg && cfg !== "Not available", `Missing electron config for Z=${el.z}`);
+    assert.notEqual(getElementBlock(el), "—", `Missing block for Z=${el.z}`);
+  }
 }
 
 console.log("All VSEPR Lab unit & scientific accuracy tests passed!");

@@ -1,0 +1,573 @@
+/* ===== LIME AURORA INTERACTIVE BACKGROUND & CURSOR-REACTIVE LIGHTING ===== */
+
+/* Fixed viewport background layer strictly behind page content */
+.lime-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --aurora-x: 50vw;
+  --aurora-y: 35vh;
+  --halo-x: 50vw;
+  --halo-y: 35vh;
+  --aurora-spot-vis: 0;
+  --aurora-halo-vis: 0.42;
+  --aurora-section-spot: 1;
+  --aurora-section-halo: 1;
+  --aurora-section-ambient: 1;
+}
+
+/* Gentle idle ambient aurora layer (15s slow drift & color diffusion) */
+.lime-aurora-ambient {
+  position: absolute;
+  inset: -14%;
+  pointer-events: none;
+  background:
+    radial-gradient(64% 52% at 20% 22%, rgba(163, 230, 53, 0.075) 0%, rgba(77, 124, 15, 0.045) 42%, transparent 74%),
+    radial-gradient(58% 48% at 80% 26%, rgba(132, 204, 22, 0.065) 0%, rgba(54, 83, 20, 0.042) 46%, transparent 76%),
+    radial-gradient(66% 52% at 52% 84%, rgba(54, 83, 20, 0.075) 0%, transparent 72%);
+  opacity: calc(0.92 * var(--aurora-section-ambient, 1));
+  transition: opacity var(--dur-aurora-fade, 420ms) var(--ease-std);
+  animation: limeAuroraIdle var(--dur-aurora-idle, 15s) ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes limeAuroraIdle {
+  0% {
+    transform: translate3d(-1.6%, -1.2%, 0) scale(1);
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    transform: translate3d(1.4%, 1.1%, 0) scale(1.035);
+    filter: hue-rotate(-3deg);
+  }
+  100% {
+    transform: translate3d(-0.8%, 1.6%, 0) scale(1.015);
+    filter: hue-rotate(3deg);
+  }
+}
+
+/* Secondary ambient green halo (780px radius, slower trailing follow) */
+.lime-aurora-halo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--aurora-halo-size, 1560px);
+  height: var(--aurora-halo-size, 1560px);
+  margin: calc(var(--aurora-halo-size, 1560px) * -0.5) 0 0 calc(var(--aurora-halo-size, 1560px) * -0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(132, 204, 22, 0.055) 0%,
+    rgba(77, 124, 15, 0.048) 34%,
+    rgba(54, 83, 20, 0.032) 58%,
+    transparent 76%
+  );
+  transform: translate3d(var(--halo-x, 50vw), var(--halo-y, 35vh), 0);
+  opacity: calc(var(--aurora-halo-vis, 0.42) * var(--aurora-section-halo, 1));
+  transition: opacity var(--dur-aurora-fade, 420ms) var(--ease-std);
+  will-change: transform, opacity;
+}
+
+/* Primary mouse-following lime-green spotlight (460px radius, ~10-12% peak opacity) */
+.lime-aurora-spotlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--aurora-spotlight-size, 920px);
+  height: var(--aurora-spotlight-size, 920px);
+  margin: calc(var(--aurora-spotlight-size, 920px) * -0.5) 0 0 calc(var(--aurora-spotlight-size, 920px) * -0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(163, 230, 53, 0.12) 0%,
+    rgba(132, 204, 22, 0.082) 30%,
+    rgba(77, 124, 15, 0.036) 56%,
+    transparent 76%
+  );
+  transform: translate3d(var(--aurora-x, 50vw), var(--aurora-y, 35vh), 0);
+  opacity: calc(var(--aurora-spot-vis, 0) * var(--aurora-section-spot, 1));
+  transition: opacity var(--dur-aurora-fade, 420ms) var(--ease-std);
+  will-change: transform, opacity;
+}
+
+/* Section-aware lighting intensity */
+body[data-section="home"] .lime-aurora {
+  --aurora-section-spot: 1;
+  --aurora-section-halo: 1;
+  --aurora-section-ambient: 1;
+}
+
+body[data-section="theory"] .lime-aurora {
+  --aurora-section-spot: 0.8;
+  --aurora-section-halo: 0.82;
+  --aurora-section-ambient: 0.8;
+}
+
+body[data-section="geometry"] .lime-aurora {
+  --aurora-section-spot: 0.76;
+  --aurora-section-halo: 0.78;
+  --aurora-section-ambient: 0.76;
+}
+
+body[data-section="reference"] .lime-aurora {
+  --aurora-section-spot: 0.72;
+  --aurora-section-halo: 0.74;
+  --aurora-section-ambient: 0.72;
+}
+
+body[data-section="glossary"] .lime-aurora {
+  --aurora-section-spot: 0.68;
+  --aurora-section-halo: 0.7;
+  --aurora-section-ambient: 0.68;
+}
+
+body[data-section="practice"] .lime-aurora {
+  --aurora-section-spot: 0.62;
+  --aurora-section-halo: 0.65;
+  --aurora-section-ambient: 0.64;
+}
+
+body[data-section="atomic-library"] .lime-aurora {
+  --aurora-section-spot: 0.56;
+  --aurora-section-halo: 0.6;
+  --aurora-section-ambient: 0.58;
+}
+
+body[data-section="lab"] .lime-aurora {
+  --aurora-section-spot: 0.42;
+  --aurora-section-halo: 0.46;
+  --aurora-section-ambient: 0.44;
+}
+
+body[data-section="builder"] .lime-aurora {
+  --aurora-section-spot: 0.3;
+  --aurora-section-halo: 0.34;
+  --aurora-section-ambient: 0.32;
+}
+
+/* Pause idle background animation when tab is hidden */
+.is-aurora-paused .lime-aurora-ambient,
+.is-aurora-paused .hero-panel::before {
+  animation-play-state: paused !important;
+}
+
+/* ===== HOMEPAGE HERO LIGHTING ===== */
+.hero-panel {
+  transition:
+    border-color var(--dur-std) var(--ease-std),
+    box-shadow var(--dur-std) var(--ease-std);
+}
+
+.hero-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    520px circle at var(--hero-mx, 72%) var(--hero-my, 46%),
+    rgba(163, 230, 53, 0.1) 0%,
+    rgba(132, 204, 22, 0.042) 38%,
+    transparent 70%
+  );
+  opacity: var(--hero-glow-vis, 0);
+  transition: opacity 320ms var(--ease-std);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-panel.is-hero-glow {
+  border-color: rgba(163, 230, 53, 0.34);
+  box-shadow:
+    0 12px 34px rgba(4, 10, 6, 0.44),
+    0 0 0 1px rgba(163, 230, 53, 0.12);
+}
+
+.hero-diagram-box {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      rgba(163, 230, 53, 0.13) 0%,
+      rgba(132, 204, 22, 0.055) 42%,
+      var(--bg-secondary) 76%
+    );
+  border-color: rgba(163, 230, 53, 0.24);
+  box-shadow:
+    inset 0 0 32px rgba(163, 230, 53, 0.06),
+    0 10px 28px rgba(4, 10, 6, 0.36);
+  transition:
+    border-color var(--dur-std) var(--ease-std),
+    box-shadow var(--dur-std) var(--ease-std);
+}
+
+.hero-panel.is-hero-glow .hero-diagram-box {
+  border-color: rgba(163, 230, 53, 0.38);
+  box-shadow:
+    inset 0 0 38px rgba(163, 230, 53, 0.09),
+    0 12px 32px rgba(4, 10, 6, 0.45);
+}
+
+.hero-actions .btn-primary {
+  box-shadow:
+    0 0 0 1px rgba(163, 230, 53, 0.22),
+    0 6px 20px rgba(163, 230, 53, 0.16);
+}
+
+.hero-actions .btn-primary:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px rgba(163, 230, 53, 0.38),
+    0 8px 24px rgba(163, 230, 53, 0.26);
+}
+
+.hero-actions .btn-secondary:hover:not(:disabled) {
+  box-shadow: 0 4px 16px rgba(163, 230, 53, 0.12);
+}
+
+/* ===== CURSOR-REACTIVE CARD BORDERS & ELEVATION ===== */
+:is(
+  #home .grid-2 > .card,
+  #homeCards > .card,
+  .home-feature-card,
+  #theory .grid-2 > .card,
+  #hybCards > .card,
+  #geometry .grid-2 > .card,
+  .shape-card,
+  .ref-card,
+  #glossaryGrid > .card,
+  .al-motd-card,
+  .al-history-card,
+  #alCompoundsGrid > .al-card,
+  #alElementsGrid > .al-el-card,
+  .al-cmp-vis-card
+) {
+  position: relative;
+  --card-glow-alpha: 0.08;
+  --card-border-alpha: 0.68;
+  transition:
+    transform var(--dur-card) var(--ease-std),
+    border-color var(--dur-card) var(--ease-std),
+    background-color var(--dur-card) var(--ease-std),
+    box-shadow var(--dur-card) var(--ease-std);
+}
+
+#atomic-library {
+  --card-glow-alpha: 0.055;
+  --card-border-alpha: 0.48;
+}
+
+/* Subtle interior surface sheen following cursor */
+:is(
+  #home .grid-2 > .card,
+  #homeCards > .card,
+  .home-feature-card,
+  #theory .grid-2 > .card,
+  #hybCards > .card,
+  #geometry .grid-2 > .card,
+  .shape-card,
+  .ref-card,
+  #glossaryGrid > .card,
+  .al-motd-card,
+  .al-history-card,
+  #alCompoundsGrid > .al-card,
+  #alElementsGrid > .al-el-card,
+  .al-cmp-vis-card
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--card-mx, 50%) var(--card-my, 50%),
+    rgba(163, 230, 53, var(--card-glow-alpha, 0.08)) 0%,
+    rgba(132, 204, 22, 0.025) 44%,
+    transparent 72%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-card) var(--ease-std);
+  z-index: 0;
+}
+
+/* Cursor-reactive 1px border illumination */
+:is(
+  #home .grid-2 > .card,
+  #homeCards > .card,
+  .home-feature-card,
+  #theory .grid-2 > .card,
+  #hybCards > .card,
+  #geometry .grid-2 > .card,
+  .shape-card,
+  .ref-card,
+  #glossaryGrid > .card,
+  .al-motd-card,
+  .al-history-card,
+  #alCompoundsGrid > .al-card,
+  #alElementsGrid > .al-el-card,
+  .al-cmp-vis-card
+)::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    230px circle at var(--card-mx, 50%) var(--card-my, 50%),
+    rgba(163, 230, 53, var(--card-border-alpha, 0.68)) 0%,
+    rgba(132, 204, 22, 0.24) 42%,
+    transparent 74%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-card) var(--ease-std);
+  z-index: 2;
+}
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  ):hover {
+    transform: translateY(-4px);
+    border-color: rgba(163, 230, 53, 0.28);
+    box-shadow:
+      0 14px 30px rgba(4, 10, 6, 0.5),
+      0 0 0 1px rgba(163, 230, 53, 0.14);
+  }
+
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  ).is-card-glow::before,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  ).is-card-glow::after {
+    opacity: 1;
+  }
+}
+
+/* ===== TOUCH-ONLY DEVICES: STATIC SUBTLE AMBIENT APPEARANCE ===== */
+/* Note: uses AND (hover: none) and (pointer: coarse) so hybrid touchscreen laptops keep mouse aurora */
+.lime-aurora[data-aurora-mode="static-touch"] .lime-aurora-ambient {
+  animation: none;
+  transform: none;
+  filter: none;
+  opacity: calc(0.72 * var(--aurora-section-ambient, 1));
+  will-change: auto;
+}
+
+.lime-aurora[data-aurora-mode="static-touch"] .lime-aurora-halo {
+  transform: translate3d(58vw, 24vh, 0);
+  opacity: calc(0.55 * var(--aurora-section-halo, 1));
+  will-change: auto;
+}
+
+.lime-aurora[data-aurora-mode="static-touch"] .lime-aurora-spotlight {
+  display: none !important;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .lime-aurora-ambient {
+    animation: none;
+    transform: none;
+    filter: none;
+    opacity: calc(0.72 * var(--aurora-section-ambient, 1));
+    will-change: auto;
+  }
+
+  .lime-aurora-halo {
+    transform: translate3d(58vw, 24vh, 0);
+    opacity: calc(0.55 * var(--aurora-section-halo, 1));
+    will-change: auto;
+  }
+
+  .lime-aurora-spotlight,
+  .hero-panel::after,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  )::before,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  )::after {
+    display: none !important;
+  }
+
+  .hero-panel::before {
+    animation: none;
+    opacity: 0.72;
+  }
+
+  .card.interactive:hover,
+  .al-clickable-card:hover,
+  .shape-card:hover,
+  .ref-card:hover,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  ):hover {
+    transform: none;
+  }
+}
+
+/* ===== ACCESSIBILITY: PREFERS-REDUCED-MOTION ===== */
+@media (prefers-reduced-motion: reduce) {
+  .lime-aurora-ambient {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: calc(0.65 * var(--aurora-section-ambient, 1)) !important;
+    will-change: auto;
+  }
+
+  .lime-aurora-halo,
+  .lime-aurora-spotlight {
+    animation: none !important;
+    transition: none !important;
+    opacity: 0 !important;
+  }
+
+  .lime-aurora-halo,
+  .lime-aurora-spotlight,
+  .hero-panel::after,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  )::before,
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  )::after {
+    display: none !important;
+  }
+
+  :is(
+    #home .grid-2 > .card,
+    #homeCards > .card,
+    .home-feature-card,
+    #theory .grid-2 > .card,
+    #hybCards > .card,
+    #geometry .grid-2 > .card,
+    .shape-card,
+    .ref-card,
+    #glossaryGrid > .card,
+    .al-motd-card,
+    .al-history-card,
+    #alCompoundsGrid > .al-card,
+    #alElementsGrid > .al-el-card,
+    .al-cmp-vis-card
+  ):hover {
+    transform: none !important;
+  }
+}
